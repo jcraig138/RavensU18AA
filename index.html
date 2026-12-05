@@ -387,7 +387,7 @@ html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); }
         <table id="st-tbl" data-source="standings" data-row-key="team">
           <thead><tr>
             <th data-field="rank" id="st-rank-th">#</th><th data-field="team" class="l">Team</th><th data-field="division" class="l" id="st-div-th" hidden>Division</th><th data-field="gp">GP</th><th data-field="w">W</th><th data-field="l">L</th><th data-field="t">T</th>
-            <th data-field="pts">PTS</th><th data-field="gf" class="hide-sm">GF</th><th data-field="ga" class="hide-sm">GA</th><th data-field="diff">DIFF</th><th data-field="pim">PIM</th><th data-field="win_pct" class="hide-sm">Win%</th>
+            <th data-field="pts">PTS</th><th data-field="gf" class="hide-sm">GF</th><th data-field="ga" class="hide-sm">GA</th><th data-field="diff">DIFF</th><th data-field="pim">PIM</th><th data-field="win_pct">Win%</th>
             <th data-source="vs_record" data-field="vs" class="l">Ravens vs</th>
           </tr></thead>
           <tbody></tbody>
@@ -402,13 +402,13 @@ html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); }
       <div class="rv-tablewrap">
         <table id="mhr-tbl" data-source="mhr_table" data-row-key="team">
           <thead><tr>
-            <th data-field="rank">#</th><th data-field="team" class="l">Team</th><th data-field="division" class="l hide-sm">OWHA division</th><th data-field="record">Record</th>
+            <th data-field="rank">#</th><th data-field="team" class="l">Team</th><th data-field="division" class="l hide-sm">OWHA division</th><th data-field="record">Record</th><th data-field="win_pct">Win%</th>
             <th data-field="rating">Rating</th><th data-field="margin">Vs Ravens</th><th data-field="agd" class="hide-sm">AGD</th><th data-field="sched" class="hide-sm">SCHED</th>
           </tr></thead>
           <tbody></tbody>
         </table>
       </div>
-      <p class="rv-note">Source: myhockeyrankings.com, Ontario girls U18 AA rankings as of MHR's 2 Dec update. Record counts every game MHR has, so it can differ from our own game log. "Vs Ravens" is the expected margin: Ravens + means MHR rates the Ravens that many goals better. AGD is average goal differential; SCHED is the average rating of the teams played. A dash under OWHA division means the team plays in another league (mostly the Ottawa district) or MHR lists it under a different name.</p>
+      <p class="rv-note">Source: myhockeyrankings.com, Ontario girls U18 AA rankings as of MHR's 2 Dec update. Record counts every game MHR has, so it can differ from our own game log. Win% comes from that record, counting a tie as half a win. "Vs Ravens" is the expected margin: Ravens + means MHR rates the Ravens that many goals better. AGD is average goal differential; SCHED is the average rating of the teams played. A dash under OWHA division means the team plays in another league (mostly the Ottawa district) or MHR lists it under a different name.</p>
     </div>
   </section>
 
@@ -940,7 +940,7 @@ dash.calc('game_avg', {
       const tr = document.createElement('tr'); if (r.team === 'Waterloo Ravens') tr.className = 'st-me';
       const cells = [['rank', all ? lrMap[r.team] : r.rank], ['team', r.team, 'l']];
       if (all) cells.push(['division', r.division, 'l']);
-      cells.push(['gp', r.gp], ['w', r.w], ['l', r.l], ['t', r.t], ['pts', r.pts], ['gf', r.gf, 'hide-sm'], ['ga', r.ga, 'hide-sm'], ['diff', d3.format('+d')(Number(r.diff))], ['pim', r.pim], ['win_pct', f3(Number(r.win_pct)), 'hide-sm'], ['vs', vsMap[r.team] || '', 'l']);
+      cells.push(['gp', r.gp], ['w', r.w], ['l', r.l], ['t', r.t], ['pts', r.pts], ['gf', r.gf, 'hide-sm'], ['ga', r.ga, 'hide-sm'], ['diff', d3.format('+d')(Number(r.diff))], ['pim', r.pim], ['win_pct', f3(Number(r.win_pct))], ['vs', vsMap[r.team] || '', 'l']);
       cells.forEach(([k, v, c]) => { const td = document.createElement('td'); td.textContent = v; if (c) td.className = c; if (k === 'pts') td.classList.add('st-pts'); tr.appendChild(td); });
       tb.appendChild(tr);
     });
@@ -1304,7 +1304,7 @@ dash.calc('mhr_table', {
     const div = {}; standings.forEach(s => { div[s.team] = s.division; });
     const rav = mhr.find(m => m.team === 'Waterloo Ravens');
     return mhr.map(m => ({ rank: Number(m.rank), team: m.team, division: div[ALIAS[m.team] || m.team] || '', record: m.record,
-      rating: Number(m.rating), agd: Number(m.agd), sched: Number(m.sched),
+      win_pct: (([w, l, t]) => (w + l + t) ? (w + t / 2) / (w + l + t) : null)(String(m.record).split('-').map(Number)), rating: Number(m.rating), agd: Number(m.agd), sched: Number(m.sched),
       margin: rav ? Math.round(100 * (Number(rav.rating) - Number(m.rating))) / 100 : null }));
   }
 });
@@ -1338,7 +1338,7 @@ dash.calc('mhr_table', {
       const tr = document.createElement('tr');
       if (r.team === 'Waterloo Ravens') tr.className = 'st-me'; else if (r.division === 'Southwest') tr.className = 'mhr-sw';
       const marg = r.team === 'Waterloo Ravens' ? '—' : r.margin == null ? '—' : (r.margin >= 0 ? 'Ravens +' : 'Them +') + Math.abs(r.margin).toFixed(2);
-      [[r.rank], [r.team, 'l'], [r.division || '—', 'l hide-sm'], [r.record], [fmt2(r.rating)], [marg, r.team === 'Waterloo Ravens' ? '' : (r.margin >= 0.5 ? 'good' : r.margin <= -0.5 ? 'bad' : '')], [(r.agd >= 0 ? '+' : '') + fmt2(r.agd), 'hide-sm'], [fmt2(r.sched), 'hide-sm']].forEach(([v, c]) => {
+      [[r.rank], [r.team, 'l'], [r.division || '—', 'l hide-sm'], [r.record], [r.win_pct == null ? '—' : r.win_pct.toFixed(3).replace(/^0/, '')], [fmt2(r.rating)], [marg, r.team === 'Waterloo Ravens' ? '' : (r.margin >= 0.5 ? 'good' : r.margin <= -0.5 ? 'bad' : '')], [(r.agd >= 0 ? '+' : '') + fmt2(r.agd), 'hide-sm'], [fmt2(r.sched), 'hide-sm']].forEach(([v, c]) => {
         const td = document.createElement('td'); td.textContent = v; if (c) td.className = c; tr.appendChild(td);
       });
       tb.appendChild(tr);
